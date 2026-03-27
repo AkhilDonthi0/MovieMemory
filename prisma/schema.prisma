@@ -1,0 +1,52 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name                   String?
+  image                  String?
+  primaryFavoriteMovieId String?
+  movies                 Movie[]
+  facts                  Fact[]
+  createdAt              DateTime @default(now())
+}
+
+// generationLock lives here — not on Fact.
+// Facts are immutable historical records; lock state belongs
+// to the user-movie relationship (the ongoing generation process).
+model Movie {
+  id             String   @id @default(cuid())
+  name           String
+  posterUrl      String?
+  userId         String
+  generationLock Boolean  @default(false)
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([userId, name])
+}
+
+model Fact {
+  id        String   @id @default(cuid())
+  text      String
+  movieId   String
+  movieName String
+  userId    String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Composite index on (userId, movieId, createdAt) so that
+  // "fetch last fact for this user + movie" is an index scan.
+  @@index([userId, movieId, createdAt])
+}
